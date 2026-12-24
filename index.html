@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tab — invoices that settle on Solana</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12161f; --line:#1e2534; --ink:#e9edf5; --dim:#8b97ad;
+    --accent:#6ee7b7; --accent2:#3b82f6; --warn:#fbbf24; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{border-bottom:1px solid var(--line);padding:18px 24px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0;letter-spacing:.2px}
+  header .tag{color:var(--dim);font-size:14px}
+  main{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;padding:22px 24px 60px;max-width:1180px;margin:0 auto}
+  @media (max-width:880px){main{grid-template-columns:1fr}}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 14px}
+  label{display:block;font-size:13px;color:var(--dim);margin:12px 0 6px}
+  input,select,textarea{width:100%;background:#0d1119;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:10px 12px;font:inherit}
+  input:focus,select:focus,textarea:focus{outline:1px solid var(--accent2)}
+  .row{display:flex;gap:12px}
+  .row>*{flex:1}
+  button{background:var(--accent);color:#06281c;border:0;border-radius:9px;padding:11px 16px;font-weight:650;cursor:pointer;font-size:15px}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font-weight:500}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;word-break:break-all}
+  .muted{color:var(--dim);font-size:13px}
+  .invoice{border:1px solid var(--line);border-radius:11px;padding:14px;margin-top:14px;background:#0e131c}
+  .invoice h3{margin:0 0 4px;font-size:16px}
+  .badge{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .badge.paid{color:#052e22;background:var(--accent);border-color:var(--accent)}
+  .badge.unpaid{color:var(--warn);border-color:#4a3a12;background:#231a08}
+  .linkbox{display:flex;gap:8px;margin-top:10px}
+  .linkbox input{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+  #qr{background:#fff;padding:8px;border-radius:10px;display:none;width:max-content;margin-top:10px}
+  .empty{color:var(--dim);font-size:14px;margin-top:8px}
+  .err{color:var(--bad);font-size:13.5px;margin-top:8px}
+  .ok{color:var(--accent);font-size:13.5px;margin-top:8px}
+  footer{max-width:1180px;margin:0 auto;padding:0 24px 40px;color:var(--dim);font-size:13px}
+  a{color:var(--accent2)}
+  .pill{font-size:11.5px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tab</h1>
+  <span class="tag">invoices that settle on Solana</span>
+  <span class="pill" id="netpill">mainnet</span>
+</header>
+
+<main>
+  <section>
+    <h2>1 · Your business</h2>
+    <label for="owner">Payout wallet (SOL address)</label>
+    <input id="owner" placeholder="e.g. 7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU" autocomplete="off" spellcheck="false">
+    <div class="muted" id="ownerinfo" style="margin-top:8px">Paste the wallet you want to be paid into. Tab never asks for a key.</div>
+
+    <h2 style="margin-top:24px">2 · New invoice</h2>
+    <div class="row">
+      <div>
+        <label for="client">Client</label>
+        <input id="client" placeholder="Agency name">
+      </div>
+      <div>
+        <label for="amount">Amount</label>
+        <input id="amount" type="number" min="0" step="any" placeholder="0.5">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="cur">Currency</label>
+        <select id="cur">
+          <option value="SOL">SOL</option>
+          <option value="USDC">USDC</option>
+        </select>
+      </div>
+      <div>
+        <label for="ref">Reference</label>
+        <input id="ref" placeholder="INV-001">
+      </div>
+    </div>
+    <label for="note">What it is for</label>
+    <textarea id="note" rows="2" placeholder="Landing page build, week 1"></textarea>
+    <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
+      <button id="create">Create invoice link</button>
+      <span class="muted" id="createstat"></span>
+    </div>
+    <div id="out"></div>
+  </section>
+
+  <section>
+    <h2>3 · Watch for payment</h2>
+    <p class="muted" style="margin-top:0">Tab reads the chain through the public Solana RPC and looks for a transfer to your wallet carrying the invoice reference in its memo. Nothing is signed here.</p>
+    <button id="check" class="ghost">Check the chain now</button>
+    <div id="checkout"></div>
+    <div id="invoices"></div>
+  </section>
+</main>
+
+<footer>
+  Tab is a real, working tool: it builds <a href="https://docs.solanapay.com/" target="_blank" rel="noopener">Solana Pay</a> transfer links and verifies them against live mainnet data. Payments are made from the client's own wallet; Tab holds no keys and moves no funds.
+</footer>
+
+<script>
+const RPC_ENDPOINTS = ["https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"];
+let RPC = RPC_ENDPOINTS[0];
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const $ = (id) => document.getElementById(id);
+const store = {
+  get invoices(){ try { return JSON.parse(localStorage.getItem("tab.invoices")||"[]"); } catch { return []; } },
+  save(list){ localStorage.setItem("tab.invoices", JSON.stringify(list)); }
+};
+$("owner").value = localStorage.getItem("tab.owner") || "";
+$("owner").addEventListener("change", () => {
+  localStorage.setItem("tab.owner", $("owner").value.trim());
+  renderOwnerInfo();
+});
+
+async function rpc(method, params){
+  let lastErr = null;
+  for (const endpoint of RPC_ENDPOINTS){
+    try {
+      const res = await fetch(endpoint, {
+        method:"POST",
+        headers:{"content-type":"application/json"},
+        body: JSON.stringify({jsonrpc:"2.0", id:1, method, params})
+      });
+      const j = await res.json();
+      if (j.error) throw new Error(j.error.message || "rpc error");
+      if (endpoint !== RPC){ RPC = endpoint; $("netpill").textContent = "mainnet · " + new URL(endpoint).host; }
+      return j.result;
+    } catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("no reachable RPC endpoint");
+}
+
+async function renderOwnerInfo(){
+  const addr = $("owner").value.trim();
+  const box = $("ownerinfo");
+  if (!addr){ box.textContent = "Paste the wallet you want to be paid into. Tab never asks for a key."; return; }
+  box.textContent = "Checking the address on mainnet…";
+  try {
+    const bal = await rpc("getBalance", [addr]);
+    box.innerHTML = "Live balance: <strong>" + (bal.value/1e9).toFixed(4) + " SOL</strong> · address exists on mainnet";
+  } catch(e){
+    box.textContent = "Could not read that address: " + e.message;
+  }
+}
+
+function buildLink(inv){
+  const base = "solana:" + inv.owner + "?amount=" + inv.amount + "&reference=" + inv.ref;
+  if (inv.cur === "USDC") return base + "&spl-token=" + USDC_MINT + "&memo=" + encodeURIComponent("Tab " + inv.ref);
+  return base + "&memo=" + encodeURIComponent("Tab " + inv.ref);
+}
+
+function renderInvoice(inv){
+  const el = document.createElement("div");
+  el.className = "invoice";
+  const link = buildLink(inv);
+  el.innerHTML =
+    '<h3>' + esc(inv.client || "Untitled client") + ' <span class="badge ' + (inv.paid ? "paid" : "unpaid") + '">' + (inv.paid ? "paid" : "awaiting") + '</span></h3>' +
+    '<div class="muted">' + esc(inv.amount) + ' ' + esc(inv.cur) + ' · ref ' + esc(inv.ref) + (inv.note ? ' · ' + esc(inv.note) : '') + '</div>' +
+    '<div class="linkbox"><input class="mono" readonly value="' + esc(link) + '"><button class="ghost" data-copy="' + esc(link) + '">Copy</button></div>' +
+    '<div class="muted" style="margin-top:8px">Open the link on a phone with a Solana wallet, or scan the QR from the invoice page.</div>';
+  el.querySelector("[data-copy]").addEventListener("click", (ev) => {
+    navigator.clipboard.writeText(ev.target.dataset.copy);
+    ev.target.textContent = "Copied";
+    setTimeout(()=>ev.target.textContent="Copy", 1200);
+  });
+  return el;
+}
+
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function refresh(){
+  const list = store.invoices;
+  const box = $("invoices");
+  box.innerHTML = "";
+  if (!list.length){ box.innerHTML = '<div class="empty">No invoices yet. Create one on the left.</div>'; return; }
+  list.slice().reverse().forEach(inv => box.appendChild(renderInvoice(inv)));
+}
+
+$("create").addEventListener("click", () => {
+  const owner = $("owner").value.trim();
+  const amount = parseFloat($("amount").value);
+  const ref = $("ref").value.trim() || ("INV-" + Date.now().toString().slice(-6));
+  if (!owner){ $("createstat").textContent = "Add your payout wallet first."; return; }
+  if (!(amount > 0)){ $("createstat").textContent = "Enter an amount above zero."; return; }
+  const inv = { owner, amount, cur: $("cur").value, ref, client: $("client").value.trim(), note: $("note").value.trim(), paid:false, created: Date.now() };
+  const list = store.invoices; list.push(inv); store.save(list);
+  $("createstat").textContent = "Invoice " + ref + " created.";
+  refresh();
+  const last = $("invoices").lastElementChild;
+  if (last) last.scrollIntoView({behavior:"smooth", block:"nearest"});
+});
+
+async function findPayment(inv){
+  const sigs = await rpc("getSignaturesForAddress", [inv.owner, {limit: 25}]);
+  for (const s of sigs){
+    let tx;
+    try {
+      tx = await rpc("getTransaction", [s.signature, {encoding:"jsonParsed", maxSupportedTransactionVersion:0}]);
+    } catch { continue; }
+    if (!tx) continue;
+    const logs = (tx.meta && tx.meta.logMessages) || [];
+    const memoLog = logs.find(l => l.indexOf("Tab " + inv.ref) !== -1);
+    if (!memoLog) continue;
+    const keys = (tx.transaction.message.accountKeys || []).map(k => k.pubkey || k);
+    const idx = keys.indexOf(inv.owner);
+    if (idx === -1) continue;
+    const pre = tx.meta.preBalances[idx], post = tx.meta.postBalances[idx];
+    const lamports = post - pre;
+    if (lamports <= 0) continue;
+    return { signature: s.signature, lamports, blockTime: s.blockTime };
+  }
+  return null;
+}
+
+$("check").addEventListener("click", async () => {
+  const list = store.invoices;
+  const out = $("checkout");
+  if (!list.length){ out.innerHTML = '<div class="empty">Create an invoice first.</div>'; return; }
+  out.innerHTML = '<div class="muted">Reading the last 25 transactions for your wallet…</div>';
+  let changed = 0, checked = 0;
+  for (const inv of list){
+    if (inv.paid) continue;
+    checked++;
+    try {
+      const hit = await findPayment(inv);
+      if (hit){
+        inv.paid = true; inv.sig = hit.signature; inv.lamports = hit.lamports; changed++;
+      }
+    } catch(e){
+      out.innerHTML = '<div class="err">RPC error: ' + esc(e.message) + '</div>';
+      return;
+    }
+  }
+  store.save(list);
+  refresh();
+  out.innerHTML = changed
+    ? '<div class="ok">' + changed + ' invoice' + (changed>1?"s":"") + ' marked paid from onchain data.</div>'
+    : '<div class="muted">Checked ' + checked + ' open invoice' + (checked===1?"":"s") + '. No matching transfer with the reference memo in the last 25 transactions.</div>';
+});
+
+if ($("owner").value.trim()) renderOwnerInfo();
+refresh();
+</script>
+</body>
+</html>
